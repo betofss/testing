@@ -1,0 +1,1163 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>POLICE CHIEF: COMMAND v2.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #070c16; font-family: 'Inter', system-ui, sans-serif; color: #f1f5f9;
+    }
+    .font-tac { font-family: 'Rajdhani', 'Inter', sans-serif; }
+    #gameCanvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+    #gameCanvas:active { cursor: grabbing; }
+    .glass {
+      background: rgba(9, 16, 30, 0.88);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .glass-gold {
+      background: rgba(11, 14, 24, 0.95);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(250, 204, 21, 0.55);
+      box-shadow: 0 0 36px rgba(250, 204, 21, 0.16);
+    }
+    .god-btn {
+      background: linear-gradient(135deg, #f59e0b 0%, #9333ea 55%, #06b6d4 100%);
+      background-size: 200% 200%;
+      animation: godShift 3.5s ease infinite, godPulse 2.2s ease-in-out infinite;
+    }
+    @keyframes godShift { 0%,100%{background-position:0% 50%} 50%{background-position:100% 50%} }
+    @keyframes godPulse {
+      0%,100%{box-shadow:0 0 14px rgba(250,204,21,0.45),0 0 28px rgba(147,51,234,0.3)}
+      50%{box-shadow:0 0 24px rgba(250,204,21,0.85),0 0 42px rgba(6,182,212,0.55)}
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.5); }
+    ::-webkit-scrollbar-thumb { background: rgba(56, 189, 248, 0.45); border-radius: 99px; }
+    .res-badge {
+      background: rgba(15, 23, 42, 0.9);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 10px;
+      padding: 3px 7px;
+      display: flex; align-items: center; gap: 5px;
+    }
+    .siren-dot { animation: sirenBlink 0.7s infinite alternate; }
+    @keyframes sirenBlink {
+      0% { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+      100% { background: #3b82f6; box-shadow: 0 0 8px #3b82f6; }
+    }
+    .toggle-switch {
+      width: 44px; height: 24px; border-radius: 999px;
+      background: #1e293b; border: 1px solid #475569;
+      position: relative; transition: 0.2s; cursor: pointer; flex-shrink: 0;
+    }
+    .toggle-switch.on { background: linear-gradient(90deg, #06b6d4, #eab308); border-color: #fde047; }
+    .toggle-switch::after {
+      content: ''; position: absolute; top: 2px; left: 2px;
+      width: 18px; height: 18px; border-radius: 50%; background: #fff;
+      transition: 0.2s;
+    }
+    .toggle-switch.on::after { left: 22px; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <!-- TOP HUD -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-2 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
+    <div class="pointer-events-auto glass rounded-xl px-2.5 py-1.5 flex items-center gap-2 shadow-xl">
+      <button onclick="openModal('profileModal')" class="relative w-11 h-11 rounded-xl bg-gradient-to-br from-blue-600 via-indigo-800 to-slate-900 border-2 border-yellow-400/80 flex items-center justify-center shadow-lg hover:scale-105 transition" title="Editar Perfil">
+        <span id="uiAvatar" class="text-2xl">👮‍♂️</span>
+        <span class="siren-dot w-2.5 h-2.5 rounded-full absolute -top-1 -right-1 border border-slate-950"></span>
+      </button>
+      <div class="leading-tight min-w-[116px]">
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span id="uiChiefName" class="font-tac font-bold text-base tracking-wide text-white uppercase">Soares</span>
+          <span class="text-[9px] font-black px-1.5 py-0.5 rounded bg-blue-600/30 text-blue-200 border border-blue-400/40">GC <span id="uiHqLv">1</span></span>
+          <button onclick="openModal('vipModal')" class="text-[9px] font-black px-1.5 py-0.5 rounded bg-yellow-400/20 text-yellow-300 border border-yellow-400/50 hover:bg-yellow-400/35">VIP <span id="uiVipLv">1</span></button>
+        </div>
+        <div class="flex items-center gap-2 mt-0.5">
+          <span class="text-yellow-400 text-xs">⚡</span>
+          <span id="uiPower" class="font-tac font-bold text-base text-yellow-300">0</span>
+          <span id="uiStateTag" class="text-[9px] text-cyan-300 font-bold">#104</span>
+        </div>
+      </div>
+    </div>
+
+    <div id="threatBanner" class="hidden pointer-events-auto glass rounded-full px-3.5 py-1.5 flex items-center gap-2 border-red-500/70 shadow-lg">
+      <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+      <span id="threatText" class="font-tac font-bold text-xs sm:text-sm uppercase tracking-wider text-red-200">ESPIONAGEM DETECTADA</span>
+      <button onclick="openModal('diploModal')" class="px-2 py-0.5 rounded-full bg-amber-500 text-slate-950 font-black text-[10px] uppercase">Negociar Paz</button>
+      <button onclick="cancelIncomingThreat()" class="px-2 py-0.5 rounded-full bg-red-600 text-white font-black text-[10px] uppercase">Cancelar</button>
+    </div>
+
+    <div class="pointer-events-auto flex items-center gap-1 flex-wrap justify-end">
+      <div class="res-badge" title="Dinheiro (Cela de Detenção)">
+        <span class="text-emerald-400 font-black text-xs">$</span>
+        <span id="uiCash" class="font-tac font-bold text-xs sm:text-sm text-emerald-200">0</span>
+      </div>
+      <div class="res-badge" title="Munição (Arsenal da Base)">
+        <span class="text-orange-400 text-xs">🔫</span>
+        <span id="uiAmmo" class="font-tac font-bold text-xs sm:text-sm text-orange-200">0</span>
+      </div>
+      <div class="res-badge" title="Energia (Central de Energia Elétrica)">
+        <span class="text-yellow-300 text-xs">🔋</span>
+        <span id="uiEnergy" class="font-tac font-bold text-xs sm:text-sm text-yellow-200">0</span>
+      </div>
+      <div class="res-badge" title="Gasolina (Posto de Combustível)">
+        <span class="text-rose-400 text-xs">⛽</span>
+        <span id="uiFuel" class="font-tac font-bold text-xs sm:text-sm text-rose-200">0</span>
+      </div>
+      <div class="res-badge border-cyan-400/40" title="Diamantes">
+        <span class="text-cyan-300 text-xs">💎</span>
+        <span id="uiGems" class="font-tac font-bold text-xs sm:text-sm text-cyan-200">0</span>
+        <button onclick="openGodAdmin('resources')" class="w-4 h-4 rounded bg-cyan-500/25 text-cyan-200 text-xs font-bold">+</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- LEFT COMPACT ICON BAR -->
+  <aside class="fixed left-2 top-20 z-20 flex flex-col gap-1.5 max-h-[70vh] overflow-y-auto pr-0.5">
+    <button onclick="openModal('heroesModal')" class="glass w-11 h-11 rounded-xl flex flex-col items-center justify-center hover:border-yellow-400 transition">
+      <span class="text-base leading-none">🦸</span><span class="text-[8px] font-bold uppercase text-slate-300 mt-0.5">Heróis</span>
+    </button>
+    <button onclick="openModal('techModal')" class="glass w-11 h-11 rounded-xl flex flex-col items-center justify-center hover:border-cyan-400 transition">
+      <span class="text-base leading-none">🔬</span><span class="text-[8px] font-bold uppercase text-slate-300 mt-0.5">Tecnologia</span>
+    </button>
+    <button onclick="openModal('hospitalModal')" class="glass w-11 h-11 rounded-xl flex flex-col items-center justify-center hover:border-rose-400 transition relative">
+      <span class="text-base leading-none">🏥</span><span class="text-[8px] font-bold uppercase text-slate-300 mt-0.5">Hospital</span>
+      <span id="hospBadge" class="hidden text-[8px] font-black px-1 rounded bg-rose-600 text-white absolute -top-1 -right-1">0</span>
+    </button>
+    <button onclick="openModal('diploModal')" class="glass w-11 h-11 rounded-xl flex flex-col items-center justify-center hover:border-emerald-400 transition relative">
+      <span class="text-base leading-none">💬</span><span class="text-[8px] font-bold uppercase text-slate-300 mt-0.5">Chat IA</span>
+      <span id="chatDot" class="hidden w-2.5 h-2.5 rounded-full bg-emerald-400 absolute -top-0.5 -right-0.5"></span>
+    </button>
+    <button onclick="openModal('allianceModal')" class="glass w-11 h-11 rounded-xl flex flex-col items-center justify-center hover:border-blue-400 transition">
+      <span class="text-base leading-none">🤝</span><span class="text-[8px] font-bold uppercase text-slate-300 mt-0.5">Aliança</span>
+    </button>
+    <button onclick="openModal('eventsModal')" class="glass w-11 h-11 rounded-xl flex flex-col items-center justify-center hover:border-amber-400 transition">
+      <span class="text-base leading-none">🏆</span><span class="text-[8px] font-bold uppercase text-slate-300 mt-0.5">Eventos</span>
+    </button>
+    <button onclick="openModal('arenaModal')" class="glass w-11 h-11 rounded-xl flex flex-col items-center justify-center hover:border-purple-400 transition">
+      <span class="text-base leading-none">⚔️</span><span class="text-[8px] font-bold uppercase text-slate-300 mt-0.5">Arena</span>
+    </button>
+    <button onclick="openModal('iapModal')" class="glass w-11 h-11 rounded-xl flex flex-col items-center justify-center hover:border-yellow-400 transition">
+      <span class="text-base leading-none">🛒</span><span class="text-[8px] font-bold uppercase text-yellow-300 mt-0.5">Loja</span>
+    </button>
+    <button onclick="toggleLighting()" class="glass w-11 h-11 rounded-xl flex flex-col items-center justify-center hover:border-sky-400 transition">
+      <span id="lightIcon" class="text-base leading-none">🌆</span><span class="text-[8px] font-bold uppercase text-slate-300 mt-0.5">Luz</span>
+    </button>
+    <button onclick="toggleMute()" class="glass w-11 h-11 rounded-xl flex flex-col items-center justify-center hover:border-sky-400 transition">
+      <span id="muteIcon" class="text-base leading-none">🔊</span><span class="text-[8px] font-bold uppercase text-slate-300 mt-0.5">Áudio</span>
+    </button>
+  </aside>
+
+  <!-- RIGHT ZOOM -->
+  <div class="fixed right-2 top-1/2 -translate-y-1/2 z-10 flex flex-col gap-1.5">
+    <button onclick="adjustZoom(0.16)" class="glass w-9 h-9 rounded-lg font-bold text-lg text-sky-200">+</button>
+    <button onclick="adjustZoom(-0.16)" class="glass w-9 h-9 rounded-lg font-bold text-lg text-sky-200">−</button>
+    <button onclick="centerCamera()" class="glass w-9 h-9 rounded-lg text-sm text-sky-200" title="Centralizar Base">🎯</button>
+  </div>
+
+  <!-- BUILDING INSPECTOR -->
+  <section id="buildingPanel" class="hidden fixed left-16 bottom-20 z-20 w-80 max-w-[80vw] glass rounded-2xl p-3.5 shadow-2xl border-sky-400/50">
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <div class="flex items-center gap-2">
+          <span id="bpIcon" class="text-xl">🏛️</span>
+          <h3 id="bpName" class="font-tac font-bold text-lg uppercase text-white leading-none">Gabinete do Chefe</h3>
+        </div>
+        <div class="flex items-center gap-2 mt-1">
+          <span id="bpLevel" class="text-[10px] font-black px-2 py-0.5 rounded bg-blue-600/40 text-blue-200 border border-blue-400/40">NV. 1/30</span>
+          <span id="bpPower" class="text-[10px] font-bold text-yellow-300">⚡ +0</span>
+        </div>
+      </div>
+      <button onclick="closeBuildingPanel()" class="text-slate-400 hover:text-white text-sm px-1">✕</button>
+    </div>
+    <p id="bpDesc" class="text-[11px] text-slate-300 mt-2 leading-snug"></p>
+
+    <div id="bpTimerBox" class="hidden mt-2.5 p-2 rounded-xl bg-slate-900/90 border border-yellow-500/40">
+      <div class="flex justify-between text-[11px] font-bold text-yellow-300">
+        <span>Evoluindo...</span><span id="bpTimerText">0s</span>
+      </div>
+      <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden mt-1">
+        <div id="bpTimerBar" class="h-full bg-gradient-to-r from-yellow-500 to-cyan-400" style="width:0%"></div>
+      </div>
+      <button onclick="speedupBuilding()" class="mt-2 w-full py-1 rounded-lg bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-black text-[11px] uppercase">
+        Acelerar (<span id="bpSpeedCost">5</span> 💎)
+      </button>
+    </div>
+
+    <div class="mt-3 flex flex-col gap-1.5">
+      <button id="bpUpgradeBtn" onclick="upgradeSelectedBuilding()" class="w-full py-2 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-600 hover:from-blue-500 hover:to-cyan-500 text-white font-tac font-bold text-sm uppercase flex items-center justify-between px-3 border border-cyan-300/40">
+        <span>Evoluir</span><span id="bpCostText" class="text-xs"></span>
+      </button>
+      <div class="flex gap-1.5">
+        <button id="bpSpecialBtn" onclick="openBuildingSpecial()" class="hidden flex-1 py-1.5 rounded-lg bg-emerald-600/85 hover:bg-emerald-500 text-white text-xs font-bold uppercase">Gerenciar</button>
+        <button id="bpCollectBtn" onclick="collectSelected()" class="hidden flex-1 py-1.5 rounded-lg bg-amber-500/95 hover:bg-amber-400 text-slate-950 text-xs font-black uppercase">Coletar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- BOTTOM DOCK -->
+  <footer class="fixed bottom-0 left-0 right-0 z-20 p-2 flex items-center justify-center pointer-events-none">
+    <nav class="pointer-events-auto glass rounded-2xl p-1.5 flex items-center gap-1.5 shadow-2xl">
+      <button id="btnViewToggle" onclick="toggleWorldView()" class="px-3 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700 border border-sky-400/40 text-xs sm:text-sm font-tac font-bold uppercase flex items-center gap-1.5">
+        <span id="viewIcon">🗺️</span><span id="viewLabel">Mapa Global</span>
+      </button>
+      <button onclick="openModal('trainModal')" class="px-3 py-2 rounded-xl bg-blue-900/80 hover:bg-blue-800 border border-blue-400/40 text-xs sm:text-sm font-tac font-bold uppercase flex items-center gap-1.5">
+        <span>🚔</span><span>Divisões</span>
+      </button>
+      <button onclick="triggerMafiaWave()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-red-700 to-orange-600 hover:from-red-600 hover:to-orange-500 border border-red-300/50 text-xs sm:text-sm font-tac font-bold uppercase flex items-center gap-1.5">
+        <span>🚨</span><span>Defender</span>
+      </button>
+      <button onclick="openGodAdmin('resources')" class="god-btn px-3.5 py-2 rounded-xl text-white font-tac font-bold text-xs sm:text-sm uppercase tracking-wider border border-yellow-200/80 flex items-center gap-1.5 hover:scale-105 transition">
+        <span>⚡</span><span>GOD ADMIN</span>
+      </button>
+    </nav>
+  </footer>
+
+  <div id="toastBox" class="fixed top-20 right-3 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ================= MODALS ================= -->
+  <div id="trainModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="glass rounded-2xl w-full max-w-2xl p-5 border-blue-400/40 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <div>
+          <h2 class="font-tac font-bold text-xl uppercase text-white">Divisões Táticas — Treinar & Promover</h2>
+          <p class="text-xs text-slate-400">Gere novas tropas ou promova veteranos para aumentar poder e exército.</p>
+        </div>
+        <button onclick="closeModal('trainModal')" class="text-slate-400 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <div id="trainList" class="space-y-3"></div>
+    </div>
+  </div>
+
+  <div id="techModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="glass rounded-2xl w-full max-w-2xl p-5 border-cyan-400/40 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-3">
+        <div>
+          <h2 class="font-tac font-bold text-xl uppercase text-cyan-300">Centro Tecnológico — Árvore de Habilidades</h2>
+          <p class="text-xs text-slate-400">Usa Energia (🔋) e Munição (🔫). Filas extras: <span id="techQueuesInfo" class="text-yellow-300 font-bold">1</span></p>
+        </div>
+        <button onclick="closeModal('techModal')" class="text-slate-400 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <div class="flex gap-2 mb-3">
+        <button onclick="switchTechBranch('dev')" id="tbr-dev" class="px-3 py-1.5 rounded-lg text-xs font-black uppercase bg-cyan-600 text-white">Desenvolvimento</button>
+        <button onclick="switchTechBranch('prod')" id="tbr-prod" class="px-3 py-1.5 rounded-lg text-xs font-black uppercase bg-slate-800 text-slate-300">Produção</button>
+        <button onclick="switchTechBranch('combat')" id="tbr-combat" class="px-3 py-1.5 rounded-lg text-xs font-black uppercase bg-slate-800 text-slate-300">Combate</button>
+      </div>
+      <div id="techList" class="space-y-2.5"></div>
+    </div>
+  </div>
+
+  <div id="hospitalModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="glass rounded-2xl w-full max-w-lg p-5 border-rose-400/40">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-3">
+        <h2 class="font-tac font-bold text-xl uppercase text-rose-300">Hospital da Delegacia</h2>
+        <button onclick="closeModal('hospitalModal')" class="text-slate-400 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <div id="hospitalBody" class="space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <div id="heroesModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="glass rounded-2xl w-full max-w-2xl p-5 border-yellow-400/40 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <div>
+          <h2 class="font-tac font-bold text-xl uppercase text-yellow-300">Heróis — Limite por Gabinete do Chefe</h2>
+          <p class="text-xs text-slate-400">Desbloqueados por missões, mobilizações, eventos ou Loja. Somam poder real à conta.</p>
+        </div>
+        <button onclick="closeModal('heroesModal')" class="text-slate-400 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <div id="heroList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </div>
+  </div>
+
+  <div id="diploModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="glass rounded-2xl w-full max-w-2xl p-5 border-emerald-400/40 max-h-[88vh] flex flex-col">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-3">
+        <div>
+          <h2 class="font-tac font-bold text-xl uppercase text-emerald-300">Chat Global & Diplomacia Humanitária (IA)</h2>
+          <p class="text-xs text-slate-400">IAs pacíficas por padrão. Espionagens podem ocorrer; peça paz com argumento humanitário e traduza com 1 toque.</p>
+        </div>
+        <button onclick="closeModal('diploModal')" class="text-slate-400 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <div class="flex items-center gap-2 mb-3 flex-wrap">
+        <select id="aiTargetSelect" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white"></select>
+        <button onclick="sendPeacePlea()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold uppercase">🕊️ Pedir Paz Humanitária</button>
+        <button onclick="simulateAiSpy()" class="px-3 py-1.5 rounded-lg bg-amber-600/80 hover:bg-amber-500 text-white text-xs font-bold uppercase">🕵️ Simular Espionagem</button>
+      </div>
+      <div id="chatLog" class="flex-1 overflow-y-auto space-y-2 bg-slate-950/70 p-3 rounded-xl border border-slate-800 min-h-[220px]"></div>
+      <div class="flex gap-2 mt-3">
+        <input id="chatInput" type="text" placeholder="Escreva uma mensagem diplomática em pt-BR..." class="flex-1 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white" />
+        <button onclick="sendChatMessage()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-black uppercase">Enviar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="allianceModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="glass rounded-2xl w-full max-w-2xl p-5 border-blue-400/40 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-3">
+        <h2 class="font-tac font-bold text-xl uppercase text-blue-300">Alianças, Territórios & Rankings</h2>
+        <button onclick="closeModal('allianceModal')" class="text-slate-400 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <div id="allianceBody" class="space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <div id="eventsModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="glass rounded-2xl w-full max-w-xl p-5 border-amber-400/40 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-3">
+        <h2 class="font-tac font-bold text-xl uppercase text-amber-300">Eventos Periódicos & Mobilizações</h2>
+        <button onclick="closeModal('eventsModal')" class="text-slate-400 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <div id="eventsBody" class="space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <div id="arenaModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="glass rounded-2xl w-full max-w-xl p-5 border-purple-400/40 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-3">
+        <h2 class="font-tac font-bold text-xl uppercase text-purple-300">Arena Tática — Desafios IA</h2>
+        <button onclick="closeModal('arenaModal')" class="text-slate-400 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <div id="arenaBody" class="space-y-2.5 text-xs"></div>
+    </div>
+  </div>
+
+  <div id="vipModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="glass-gold rounded-2xl w-full max-w-xl p-5 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-yellow-500/30 pb-3 mb-3">
+        <h2 class="font-tac font-bold text-xl uppercase text-yellow-300">Níveis VIP (1–12)</h2>
+        <button onclick="closeModal('vipModal')" class="text-slate-400 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <div id="vipBody" class="space-y-3 text-xs"></div>
+    </div>
+  </div>
+
+  <div id="iapModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="glass-gold rounded-2xl w-full max-w-2xl p-5 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-yellow-500/30 pb-3 mb-3">
+        <div>
+          <h2 class="font-tac font-bold text-xl uppercase text-yellow-300">Loja de Testes (Compras Instantâneas)</h2>
+          <p class="text-xs text-slate-400">Modo de testes: compras concluídas sem verificação de pagamento.</p>
+        </div>
+        <button onclick="closeModal('iapModal')" class="text-slate-400 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <div id="iapBody" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
+    </div>
+  </div>
+
+  <div id="profileModal" class="hidden fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-3">
+    <div class="glass rounded-2xl w-full max-w-md p-5 border-sky-400/40">
+      <div class="flex items-center justify-between border-b border-slate-700 pb-3 mb-4">
+        <h2 class="font-tac font-bold text-xl uppercase text-white">Editar Comandante</h2>
+        <button onclick="closeModal('profileModal')" class="text-slate-400 hover:text-white text-xl px-2">✕</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <label class="block"><span class="text-slate-300 font-bold">Nome do Chefe</span>
+          <input id="profName" type="text" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white" /></label>
+        <div><span class="text-slate-300 font-bold block mb-1.5">Avatar</span>
+          <div id="avatarGrid" class="flex gap-2 flex-wrap"></div></div>
+        <label class="block"><span class="text-slate-300 font-bold">Estado / Servidor</span>
+          <select id="profState" class="mt-1 w-full bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-white"></select></label>
+        <button onclick="saveProfile()" class="w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 font-black uppercase text-white">Salvar Perfil</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="resultModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="glass-gold rounded-2xl w-full max-w-md p-6 text-center">
+      <div id="resBadge" class="inline-block px-3 py-1 rounded-full text-xs font-black uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-400/50 mb-2">VITÓRIA</div>
+      <h2 id="resTitle" class="font-tac font-bold text-3xl uppercase text-white">Operação Concluída</h2>
+      <div id="resStars" class="text-4xl my-3 text-yellow-400">★★★</div>
+      <div id="resLoot" class="grid grid-cols-4 gap-2 my-4 text-xs"></div>
+      <button onclick="closeModal('resultModal')" class="w-full py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-cyan-500 text-white font-tac font-bold uppercase text-base">Continuar Comando</button>
+    </div>
+  </div>
+
+  <!-- GOD MODE ADMIN -->
+  <div id="godModal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-md flex items-center justify-center p-2 sm:p-4">
+    <div class="glass-gold rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 bg-gradient-to-r from-slate-950 via-purple-950/70 to-slate-950 border-b border-yellow-400/40 flex items-center justify-between">
+        <div class="flex items-center gap-3">
+          <span class="text-2xl">⚡</span>
+          <div>
+            <h2 class="font-tac font-bold text-xl sm:text-2xl uppercase tracking-wider bg-gradient-to-r from-yellow-300 via-amber-200 to-cyan-300 bg-clip-text text-transparent">GOD MODE // PAINEL ADMIN</h2>
+            <p class="text-[10px] text-yellow-200/70 uppercase tracking-widest">Autoridade Total • Atalho: F9 ou Ctrl+Shift+G</p>
+          </div>
+        </div>
+        <button onclick="closeModal('godModal')" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-red-600 text-white font-bold">✕</button>
+      </div>
+      <div class="flex border-b border-slate-800 bg-slate-950/80 px-2 pt-2 gap-1 overflow-x-auto">
+        <button onclick="switchGodTab('resources')" id="gtab-resources" class="god-tab px-4 py-2 rounded-t-xl text-xs font-black uppercase border-b-2 border-yellow-400 text-yellow-300 bg-slate-900">💰 Recursos</button>
+        <button onclick="switchGodTab('buildings')" id="gtab-buildings" class="god-tab px-4 py-2 rounded-t-xl text-xs font-black uppercase border-b-2 border-transparent text-slate-400">🏗️ Base</button>
+        <button onclick="switchGodTab('troops')" id="gtab-troops" class="god-tab px-4 py-2 rounded-t-xl text-xs font-black uppercase border-b-2 border-transparent text-slate-400">🚔 Tropas & Heróis</button>
+        <button onclick="switchGodTab('cheats')" id="gtab-cheats" class="god-tab px-4 py-2 rounded-t-xl text-xs font-black uppercase border-b-2 border-transparent text-slate-400">🔥 Cheats & Defesa</button>
+      </div>
+      <div id="godContent" class="p-4 sm:p-5 overflow-y-auto flex-1 space-y-4 text-sm"></div>
+    </div>
+  </div>
+
+  <script>
+    const SAVE_KEY = 'police_chief_command_v2_ptbr';
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // ---------- AUDIO ----------
+    let audioCtx = null, isMuted = false;
+    function ensureAudio() {
+      if (isMuted) return null;
+      if (!audioCtx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    }
+    function sfx(type) {
+      const ac = ensureAudio(); if (!ac) return;
+      const now = ac.currentTime, osc = ac.createOscillator(), gain = ac.createGain();
+      osc.connect(gain); gain.connect(ac.destination);
+      if (type === 'click') { osc.type='sine'; osc.frequency.setValueAtTime(620,now); osc.frequency.exponentialRampToValueAtTime(320,now+0.05); gain.gain.setValueAtTime(0.06,now); gain.gain.exponentialRampToValueAtTime(0.001,now+0.06); osc.start(now); osc.stop(now+0.06); }
+      else if (type === 'collect') { osc.type='triangle'; osc.frequency.setValueAtTime(580,now); osc.frequency.setValueAtTime(880,now+0.06); osc.frequency.setValueAtTime(1180,now+0.12); gain.gain.setValueAtTime(0.1,now); gain.gain.exponentialRampToValueAtTime(0.001,now+0.22); osc.start(now); osc.stop(now+0.22); }
+      else if (type === 'upgrade') { osc.type='triangle'; osc.frequency.setValueAtTime(280,now); osc.frequency.exponentialRampToValueAtTime(660,now+0.18); gain.gain.setValueAtTime(0.12,now); gain.gain.exponentialRampToValueAtTime(0.001,now+0.25); osc.start(now); osc.stop(now+0.25); }
+      else if (type === 'siren') { osc.type='sawtooth'; osc.frequency.setValueAtTime(520,now); osc.frequency.linearRampToValueAtTime(860,now+0.22); osc.frequency.linearRampToValueAtTime(520,now+0.44); gain.gain.setValueAtTime(0.05,now); gain.gain.exponentialRampToValueAtTime(0.001,now+0.48); osc.start(now); osc.stop(now+0.48); }
+      else if (type === 'god') { [261.6,329.6,392.0,523.2].forEach((f,i)=>{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';o.frequency.setValueAtTime(f,now+i*0.04);g.gain.setValueAtTime(0.07,now+i*0.04);g.gain.exponentialRampToValueAtTime(0.001,now+0.45);o.connect(g);g.connect(ac.destination);o.start(now+i*0.04);o.stop(now+0.46);}); }
+    }
+    function toggleMute() { isMuted = !isMuted; document.getElementById('muteIcon').textContent = isMuted ? '🔇' : '🔊'; }
+
+    // ---------- CATALOGS ----------
+    const STATES_LIST = [
+      { id: 104, name: 'Estado #104 — Pelotas Sul' },
+      { id: 208, name: 'Estado #208 — Neva Norte' },
+      { id: 312, name: 'Estado #312 — Sol Nascente' }
+    ];
+    const AVATARS = ['👮‍♂️','👮‍♀️','🕵️‍♂️','🕵️‍♀️','🪖','🦅','🦁','⚡'];
+
+    const BUILDING_CATALOG = [
+      { id: 'hq',         name: 'Gabinete do Chefe',          icon: '🏛️', desc: 'Comando supremo da delegacia. Evolui até o Nível 30 e define o limite de evolução.', maxLv: 30, scaleWithHq: false, color: '#2563eb', roof: '#1e3a8a', gx: 4.5, gy: 4.0, w: 2.3, h: 2.1, height: 70, hasFlag: true },
+      { id: 'parking',    name: 'Estacionamento de Viaturas', icon: '🚓', desc: 'Abriga viaturas de resposta rápida e reforça a mobilidade da base.', maxLv: 10, scaleWithHq: false, color: '#0284c7', roof: '#0c4a6e', gx: 1.2, gy: 2.6, w: 1.8, h: 1.6, height: 34 },
+      { id: 'patrol',     name: 'Central de Patrulha',        icon: '🚨', desc: 'Coordena rondas preventivas e eleva a defesa perimetral.', maxLv: 10, scaleWithHq: false, color: '#1d4ed8', roof: '#172554', gx: 7.9, gy: 2.6, w: 1.8, h: 1.6, height: 42 },
+      { id: 'detectives', name: 'Divisão de Detetives',       icon: '🕵️', desc: 'Investiga espionagens e melhora contra-inteligência.', maxLv: 10, scaleWithHq: false, color: '#6d28d9', roof: '#3b0764', gx: 1.2, gy: 5.4, w: 1.8, h: 1.6, height: 44 },
+      { id: 'reception',  name: 'Recepção',                   icon: '🏢', desc: 'Atendimento civil e triagem de denúncias; eleva moral da base.', maxLv: 10, scaleWithHq: false, color: '#0ea5e9', roof: '#082f49', gx: 7.9, gy: 5.4, w: 1.8, h: 1.6, height: 38 },
+      { id: 'arsenal',    name: 'Arsenal da Base',            icon: '🔫', desc: 'Gera Munição para divisões e operações.', maxLv: 30, scaleWithHq: true, color: '#ea580c', roof: '#7c2d12', gx: 3.0, gy: 1.1, w: 1.7, h: 1.5, height: 40, prod: 'ammo', baseRate: 360 },
+      { id: 'powerplant', name: 'Central de Energia Elétrica',icon: '⚡', desc: 'Gera Energia para pesquisas tecnológicas e construções.', maxLv: 30, scaleWithHq: true, color: '#eab308', roof: '#713f12', gx: 5.4, gy: 1.1, w: 1.7, h: 1.5, height: 48, hasRadar: true, prod: 'energy', baseRate: 320 },
+      { id: 'detention',  name: 'Cela de Detenção',           icon: '🔒', desc: 'Gera Dinheiro para a base.', maxLv: 30, scaleWithHq: true, color: '#059669', roof: '#064e3b', gx: 3.0, gy: 7.4, w: 1.7, h: 1.5, height: 36, prod: 'cash', baseRate: 500 },
+      { id: 'fuel',       name: 'Posto de Combustível',       icon: '⛽', desc: 'Gera Gasolina para marchas e viaturas.', maxLv: 30, scaleWithHq: true, color: '#e11d48', roof: '#881337', gx: 5.4, gy: 7.4, w: 1.7, h: 1.5, height: 35, prod: 'fuel', baseRate: 380 },
+      { id: 'guards',     name: 'Divisão de Guardas',         icon: '🛡️', desc: 'Treina e promove Guardas (linha de frente).', maxLv: 30, scaleWithHq: true, color: '#0369a1', roof: '#082f49', gx: 0.7, gy: 8.1, w: 1.6, h: 1.4, height: 34 },
+      { id: 'marksmen',   name: 'Divisão de Atiradores',      icon: '🎯', desc: 'Treina e promove Atiradores de elite.', maxLv: 30, scaleWithHq: true, color: '#4f46e5', roof: '#1e1b4b', gx: 9.2, gy: 8.1, w: 1.6, h: 1.4, height: 38 },
+      { id: 'bikers',     name: 'Divisão de Motociclistas',   icon: '🏍️', desc: 'Treina e promove Motociclistas velozes.', maxLv: 30, scaleWithHq: true, color: '#d97706', roof: '#451a03', gx: 9.2, gy: 0.9, w: 1.6, h: 1.4, height: 34 },
+      { id: 'hospital',   name: 'Hospital',                   icon: '🏥', desc: 'Recebe tropas feridas e restaura o poder perdido.', maxLv: 30, scaleWithHq: true, color: '#be123c', roof: '#4c0519', gx: 0.7, gy: 0.9, w: 1.6, h: 1.4, height: 38 },
+      { id: 'tech',       name: 'Centro Tecnológico',         icon: '🔬', desc: 'Árvore de habilidades: Desenvolvimento, Produção e Combate.', maxLv: 30, scaleWithHq: true, color: '#0891b2', roof: '#083344', gx: 3.1, gy: 9.3, w: 1.8, h: 1.3, height: 42, hasRadar: true },
+      { id: 'comms',      name: 'Centro de Comunicações',     icon: '📡', desc: 'Aumenta tempo de ajuda da aliança e máximo de ajudas.', maxLv: 30, scaleWithHq: true, color: '#7c3aed', roof: '#2e1065', gx: 5.5, gy: 9.3, w: 1.8, h: 1.3, height: 46, hasRadar: true },
+      { id: 'command',    name: 'Centro de Comando',          icon: '🎖️', desc: 'Aumenta tamanho da mobilização e reforços na base.', maxLv: 30, scaleWithHq: true, color: '#b45309', roof: '#451a03', gx: 7.7, gy: 9.3, w: 1.8, h: 1.3, height: 40 }
+    ];
+
+    const TROOP_TYPES = [
+      { id: 'guards',   name: 'Guardas',        icon: '🛡️', power: 45, costCash: 120, costAmmo: 60 },
+      { id: 'marksmen', name: 'Atiradores',     icon: '🎯', power: 75, costCash: 180, costAmmo: 110 },
+      { id: 'bikers',   name: 'Motociclistas',  icon: '🏍️', power: 65, costCash: 150, costAmmo: 85 }
+    ];
+
+    const TECH_TREE = [
+      { id: 'techSpeed',  branch: 'dev',    name: 'Velocidade de Pesquisa',   desc: '+15% velocidade tecnológica/nv', lv: 1, max: 10 },
+      { id: 'buildSpeed', branch: 'dev',    name: 'Velocidade de Construção', desc: '+15% velocidade de obras/nv', lv: 1, max: 10 },
+      { id: 'hospCap',    branch: 'dev',    name: 'Aumento do Hospital',      desc: '+25% capacidade de leitos/nv', lv: 1, max: 10 },
+      { id: 'healSpeed',  branch: 'dev',    name: 'Velocidade de Cura',       desc: '+20% velocidade de cura/nv', lv: 1, max: 10 },
+      { id: 'trainSpeed', branch: 'dev',    name: 'Treino & Lote Máximo',     desc: '+20% treino e lote de tropas/nv', lv: 1, max: 10 },
+      { id: 'gatherSpd',  branch: 'prod',   name: 'Coleta no Mapa',           desc: '+18% coleta de Gasolina/Energia/Munição/Dinheiro', lv: 1, max: 10 },
+      { id: 'baseProd',   branch: 'prod',   name: 'Produção da Base',         desc: '+20% ganhos nas instalações da base', lv: 1, max: 10 },
+      { id: 'troopDmg',   branch: 'combat', name: 'Dano das Divisões',        desc: '+14% ATK Guardas, Atiradores e Motociclistas', lv: 1, max: 10 },
+      { id: 'troopDefHp', branch: 'combat', name: 'Defesa & Vida Tática',     desc: '+14% DEF/HP de todas as tropas', lv: 1, max: 10 },
+      { id: 'baseAtkDef', branch: 'combat', name: '% ATK/DEF da Base',        desc: '+15% ataque e defesa estrutural', lv: 1, max: 10 },
+      { id: 'marchCap',   branch: 'combat', name: 'Tamanho da Mobilização',   desc: '+25% tropas por marcha', lv: 1, max: 10 }
+    ];
+
+    const HERO_CATALOG = [
+      { id: 'soares',   name: 'Chefe Soares',  role: 'Comandante', icon: '👮‍♂️', source: 'Inicial', unlocked: true,  lv: 5, stars: 3, pwr: 14000 },
+      { id: 'scarlett', name: 'Scarlett',      role: 'Atiradora',  icon: '🕵️‍♀️', source: 'Mobilização', unlocked: false, lv: 1, stars: 2, pwr: 12000 },
+      { id: 'marcus',   name: 'Marcus',        role: 'Guarda',     icon: '🪖',   source: 'Missão', unlocked: true,  lv: 3, stars: 2, pwr: 9500 },
+      { id: 'duke',     name: 'Duke',          role: 'Motoqueiro', icon: '🕶️',  source: 'Evento', unlocked: false, lv: 1, stars: 2, pwr: 11000 },
+      { id: 'valkyrie', name: 'Valkyrie X',    role: 'Premium',    icon: '⚡',   source: 'Loja IAP', unlocked: false, lv: 1, stars: 4, pwr: 24000 }
+    ];
+
+    const ALLIANCE_NODES = [
+      { id: 'n1', name: 'Arsenal da Aliança',     icon: '🔫', owner: 'APEX',  bonus: '+25% Munição' },
+      { id: 'n2', name: 'Cofre da Aliança',       icon: '🏦', owner: 'APEX',  bonus: '+25% Dinheiro' },
+      { id: 'n3', name: 'Posto de Combustível',   icon: '⛽', owner: 'NEVA',  bonus: '+25% Gasolina' },
+      { id: 'n4', name: 'Central de Energia',     icon: '⚡', owner: 'SOLAR', bonus: '+25% Energia' }
+    ];
+
+    const AI_PLAYERS = [
+      { id: 'ai1', name: 'Kovalski', lang: 'RU', alliance: 'NEVA',  power: 185000, kills: 4200,  peace: true,  trust: 65, sample: 'Мир всем начальникам. Мы не хотим войны.' },
+      { id: 'ai2', name: 'Elena',    lang: 'ES', alliance: 'SOLAR', power: 240000, kills: 6100,  peace: true,  trust: 72, sample: 'Saludos desde el Estado. Buscamos comercio y paz.' },
+      { id: 'ai3', name: 'Kenji',    lang: 'JA', alliance: 'APEX',  power: 310000, kills: 9400,  peace: true,  trust: 80, sample: '平和と連携を重視します。いつでも支援します。' },
+      { id: 'ai4', name: 'Claire',   lang: 'FR', alliance: 'NEVA',  power: 162000, kills: 3100,  peace: true,  trust: 60, sample: 'La diplomatie protège nos villes.' }
+    ];
+
+    const IAP_PACKS = [
+      { id: 'p_build', name: 'Fila de Construção Extra', desc: '+1 fila simultânea de obras', price: 'R$ 24,90', tag: 'FILA' },
+      { id: 'p_march', name: 'Fila de Mobilização Extra', desc: '+2 marchas/treinos simultâneos', price: 'R$ 39,90', tag: 'MARCHA' },
+      { id: 'p_hero',  name: 'Pacote Peças: Valkyrie X', desc: 'Desbloqueia Valkyrie X + 50 peças', price: 'R$ 79,90', tag: 'HERÓI' },
+      { id: 'p_equip', name: 'Equipamento Tático Apex', desc: '+120.000 Poder em equipamentos', price: 'R$ 59,90', tag: 'EQUIP' },
+      { id: 'p_res',   name: 'Mega Suprimento da Base', desc: '+500K Dinheiro, Munição, Energia e Gasolina', price: 'R$ 29,90', tag: 'RECURSOS' }
+    ];
+
+    // ---------- STATE ----------
+    let state = null, displayPower = 0, viewMode = 'base', lightingMode = 'dusk', selectedBuildingId = null;
+    let currentGodTab = 'resources', currentTechBranch = 'dev';
+    const camera = { x: 0, y: 0, zoom: 0.85, targetZoom: 0.85 };
+    let isDragging = false, dragMoved = false, lastPtr = { x: 0, y: 0 }, screenShake = 0;
+
+    const patrolCars = [{ seg: 0, t: 0.0, speed: 0.11 }, { seg: 2, t: 0.4, speed: 0.09 }];
+    const walkingOfficers = Array.from({ length: 12 }, (_, i) => ({ x: 1.5+Math.random()*8, y: 1.5+Math.random()*7.5, tx: 2+Math.random()*7, ty: 2+Math.random()*7, speed: 0.45, phase: i }));
+    const clouds = Array.from({ length: 4 }, (_, i) => ({ x: -600+i*420, y: -260+(i%2)*320, w: 240, h: 95, speed: 14 }));
+    let particles = [], floatTexts = [], projectiles = [], wave = { active: false, enemies: [] };
+
+    function defaultState() {
+      return {
+        chiefName: 'Soares', avatar: '👮‍♂️', stateId: 104, vipLv: 1, vipExp: 0,
+        cash: 250000, ammo: 180000, energy: 160000, fuel: 180000, gems: 1500,
+        extraBuildQueues: 0, extraMarchQueues: 0, equipPower: 0, powerOverride: null,
+        troops: { guards: 300, marksmen: 160, bikers: 140 },
+        wounded: { guards: 0, marksmen: 0, bikers: 0 },
+        buildings: BUILDING_CATALOG.map(c => ({ id: c.id, level: c.id === 'hq' ? 5 : 2, stored: c.prod ? c.baseRate * 10 : 0, upgradeEnd: 0, upgradeTotal: 0 })),
+        tech: TECH_TREE.map(t => ({ ...t })),
+        heroes: HERO_CATALOG.map(h => ({ ...h })),
+        allianceNodes: ALLIANCE_NODES.map(n => ({ ...n })),
+        events: { kills: 0, bossHp: 100, bossDefeated: 0, alliancePts: 0 },
+        incomingThreat: null,
+        chat: [
+          { id: 1, sender: 'Kovalski', lang: 'RU', text: 'Привет, начальник! Состояние #104 держит мир.', pt: 'Olá, chefe! O Estado #104 mantém a paz.' },
+          { id: 2, sender: 'Elena',    lang: 'ES', text: 'Si alguien espía tu base, avisa en el chat.', pt: 'Se alguém espiar sua base, avise no chat.' }
+        ],
+        god: {
+          infiniteRes: false, freeUpgrades: false, oneHitKill: false, invincible: false,
+          allowAttacksOnMe: false, fastSpeed: false
+        }
+      };
+    }
+
+    function saveState() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {} }
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (p && Array.isArray(p.buildings)) {
+            state = Object.assign(defaultState(), p);
+            state.god = Object.assign(defaultState().god, p.god || {});
+            return;
+          }
+        }
+      } catch (e) {}
+      state = defaultState();
+    }
+
+    function fmt(n) {
+      n = Math.floor(Number(n) || 0);
+      if (n >= 1e9) return (n / 1e9).toFixed(2).replace(/\.00$/, '') + 'B';
+      if (n >= 1e6) return (n / 1e6).toFixed(2).replace(/\.00$/, '') + 'M';
+      if (n >= 1e4) return (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'K';
+      return n.toLocaleString('pt-BR');
+    }
+
+    function getHqLevel() { return (state.buildings.find(b => b.id === 'hq') || { level: 1 }).level; }
+    function getBuildingMaxLv(cat) { return cat.scaleWithHq ? Math.min(cat.maxLv, getHqLevel()) : cat.maxLv; }
+    function getHeroMaxLv() { return Math.max(10, getHqLevel() * 3); }
+
+    function calcPower() {
+      if (state.powerOverride !== null && state.powerOverride !== '' && !isNaN(state.powerOverride)) return Math.max(0, Number(state.powerOverride));
+      let p = state.equipPower || 0;
+      for (const b of state.buildings) p += b.level * (b.id === 'hq' ? 28000 : 9500);
+      for (const t of TROOP_TYPES) p += (state.troops[t.id] || 0) * t.power;
+      for (const h of state.heroes) if (h.unlocked) p += h.pwr * h.lv * (0.5 + h.stars * 0.25);
+      for (const tc of state.tech) p += tc.lv * 12000;
+      p += (state.vipLv || 1) * 15000;
+      return Math.round(p);
+    }
+
+    function toast(msg, cls = 'border-sky-400/60 text-sky-100') {
+      const box = document.getElementById('toastBox');
+      const el = document.createElement('div');
+      el.className = `glass px-3.5 py-2 rounded-xl text-xs font-bold shadow-xl border ${cls}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; setTimeout(() => el.remove(), 300); }, 2500);
+    }
+
+    function updateHUD() {
+      document.getElementById('uiChiefName').textContent = state.chiefName;
+      document.getElementById('uiAvatar').textContent = state.avatar;
+      document.getElementById('uiHqLv').textContent = getHqLevel();
+      document.getElementById('uiVipLv').textContent = state.vipLv;
+      document.getElementById('uiStateTag').textContent = `#${state.stateId}`;
+      document.getElementById('uiCash').textContent = state.god.infiniteRes ? '∞' : fmt(state.cash);
+      document.getElementById('uiAmmo').textContent = state.god.infiniteRes ? '∞' : fmt(state.ammo);
+      document.getElementById('uiEnergy').textContent = state.god.infiniteRes ? '∞' : fmt(state.energy);
+      document.getElementById('uiFuel').textContent = state.god.infiniteRes ? '∞' : fmt(state.fuel);
+      document.getElementById('uiGems').textContent = state.god.infiniteRes ? '∞' : fmt(state.gems);
+      const wTotal = (state.wounded.guards||0) + (state.wounded.marksmen||0) + (state.wounded.bikers||0);
+      const hb = document.getElementById('hospBadge');
+      hb.textContent = wTotal; hb.classList.toggle('hidden', wTotal === 0);
+      const tb = document.getElementById('threatBanner');
+      if (state.incomingThreat) {
+        tb.classList.remove('hidden');
+        document.getElementById('threatText').textContent = `${state.incomingThreat.type}: ${state.incomingThreat.from}`;
+      } else tb.classList.add('hidden');
+      if (selectedBuildingId && viewMode === 'base') refreshBuildingPanel();
+    }
+
+    // ---------- ISOMETRIC ----------
+    const TILE_W = 86, TILE_H = 43, GRID_CX = 5.4, GRID_CY = 5.2;
+    function isoToWorld(gx, gy) { return { x: (gx - GRID_CX - (gy - GRID_CY)) * (TILE_W / 2), y: (gx - GRID_CX + (gy - GRID_CY)) * (TILE_H / 2) }; }
+    function screenToWorld(sx, sy) { return { x: (sx - canvas.width / 2) / camera.zoom + camera.x, y: (sy - canvas.height / 2) / camera.zoom + camera.y }; }
+    function worldToIso(wx, wy) { return { gx: (wx / (TILE_W / 2) + wy / (TILE_H / 2)) / 2 + GRID_CX, gy: (wy / (TILE_H / 2) - wx / (TILE_W / 2)) / 2 + GRID_CY }; }
+    function resizeCanvas() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    window.addEventListener('resize', resizeCanvas);
+    function centerCamera() { camera.x = 0; camera.y = 0; camera.targetZoom = Math.max(0.55, Math.min(1.15, Math.min(window.innerWidth / 1180, window.innerHeight / 720))); camera.zoom = camera.targetZoom; }
+    function adjustZoom(d) { camera.targetZoom = Math.max(0.4, Math.min(1.8, camera.targetZoom + d)); }
+    function toggleLighting() { lightingMode = lightingMode === 'dusk' ? 'night' : 'dusk'; document.getElementById('lightIcon').textContent = lightingMode === 'dusk' ? '🌆' : '🌙'; }
+    function toggleWorldView() {
+      viewMode = viewMode === 'base' ? 'world' : 'base';
+      document.getElementById('viewIcon').textContent = viewMode === 'base' ? '🗺️' : '🏛️';
+      document.getElementById('viewLabel').textContent = viewMode === 'base' ? 'Mapa Global' : 'Minha Base';
+      closeBuildingPanel(); sfx('click'); if (viewMode === 'base') centerCamera();
+    }
+
+    // ---------- BUILDINGS ----------
+    function activeBuildQueues() {
+      const now = Date.now();
+      return state.buildings.filter(b => b.upgradeEnd > now).length;
+    }
+    function maxBuildQueues() {
+      return 1 + (state.extraBuildQueues || 0) + (state.vipLv >= 6 ? 1 : 0);
+    }
+    function getUpgradeCost(b) {
+      if (state.god.freeUpgrades) return { cash: 0, energy: 0, time: 0 };
+      const m = Math.pow(1.35, b.level);
+      return { cash: Math.round(1400 * m), energy: Math.round(800 * m), time: Math.min(30, 3 + b.level) };
+    }
+    function openBuildingPanel(id) { selectedBuildingId = id; refreshBuildingPanel(); document.getElementById('buildingPanel').classList.remove('hidden'); sfx('click'); }
+    function closeBuildingPanel() { selectedBuildingId = null; document.getElementById('buildingPanel').classList.add('hidden'); }
+    function refreshBuildingPanel() {
+      const cat = BUILDING_CATALOG.find(c => c.id === selectedBuildingId);
+      const b = state.buildings.find(x => x.id === selectedBuildingId);
+      if (!cat || !b) return closeBuildingPanel();
+      const cap = getBuildingMaxLv(cat);
+      document.getElementById('bpIcon').textContent = cat.icon;
+      document.getElementById('bpName').textContent = cat.name;
+      document.getElementById('bpLevel').textContent = `NV. ${b.level}/${cap}`;
+      document.getElementById('bpPower').textContent = `⚡ +${fmt(b.level * (cat.id === 'hq' ? 28000 : 9500))}`;
+      document.getElementById('bpDesc').textContent = cat.desc;
+      const now = Date.now(), upg = b.upgradeEnd > now;
+      document.getElementById('bpTimerBox').classList.toggle('hidden', !upg);
+      document.getElementById('bpUpgradeBtn').classList.toggle('hidden', upg);
+      if (upg) {
+        const rem = Math.max(0, (b.upgradeEnd - now) / 1000);
+        document.getElementById('bpTimerText').textContent = `${Math.ceil(rem)}s`;
+        document.getElementById('bpTimerBar').style.width = `${Math.min(100, (1 - rem / Math.max(1, b.upgradeTotal)) * 100)}%`;
+        document.getElementById('bpSpeedCost').textContent = Math.max(2, Math.ceil(rem / 2));
+      } else if (b.level >= cap) {
+        document.getElementById('bpCostText').textContent = cat.scaleWithHq ? 'LIMITE DO GC' : 'MÁXIMO';
+      } else {
+        const c = getUpgradeCost(b);
+        document.getElementById('bpCostText').textContent = state.god.freeUpgrades ? 'GRÁTIS' : `$${fmt(c.cash)} • ⚡${fmt(c.energy)}`;
+      }
+      const sp = document.getElementById('bpSpecialBtn');
+      if (['guards','marksmen','bikers'].includes(b.id)) { sp.classList.remove('hidden'); sp.textContent = 'Treinar/Promover'; }
+      else if (b.id === 'tech') { sp.classList.remove('hidden'); sp.textContent = 'Árvore Tech'; }
+      else if (b.id === 'hospital') { sp.classList.remove('hidden'); sp.textContent = 'Curar Feridos'; }
+      else sp.classList.add('hidden');
+      const cb = document.getElementById('bpCollectBtn');
+      if (cat.prod && b.stored >= 5) { cb.classList.remove('hidden'); cb.textContent = `Coletar ${fmt(b.stored)}`; }
+      else cb.classList.add('hidden');
+    }
+    function openBuildingSpecial() {
+      if (['guards','marksmen','bikers'].includes(selectedBuildingId)) openModal('trainModal');
+      else if (selectedBuildingId === 'tech') openModal('techModal');
+      else if (selectedBuildingId === 'hospital') openModal('hospitalModal');
+    }
+    function upgradeSelectedBuilding() {
+      const cat = BUILDING_CATALOG.find(c => c.id === selectedBuildingId);
+      const b = state.buildings.find(x => x.id === selectedBuildingId);
+      if (!cat || !b) return;
+      const cap = getBuildingMaxLv(cat);
+      if (b.level >= cap) return toast(cat.scaleWithHq ? 'Evolua o Gabinete do Chefe primeiro!' : 'Nível máximo atingido!', 'border-amber-400 text-amber-200');
+      if (activeBuildQueues() >= maxBuildQueues() && !state.god.freeUpgrades) return toast('Todas as filas de construção estão ocupadas!', 'border-red-400 text-red-200');
+      const c = getUpgradeCost(b);
+      if (!state.god.infiniteRes && !state.god.freeUpgrades && (state.cash < c.cash || state.energy < c.energy)) return toast('Recursos insuficientes!', 'border-red-400 text-red-200');
+      if (!state.god.infiniteRes && !state.god.freeUpgrades) { state.cash -= c.cash; state.energy -= c.energy; }
+      if (state.god.freeUpgrades || c.time === 0) finishUpgrade(b);
+      else { b.upgradeTotal = c.time; b.upgradeEnd = Date.now() + c.time * 1000; sfx('upgrade'); }
+      saveState(); updateHUD();
+    }
+    function speedupBuilding() {
+      const b = state.buildings.find(x => x.id === selectedBuildingId);
+      if (!b || b.upgradeEnd <= Date.now()) return;
+      const cost = Math.max(2, Math.ceil((b.upgradeEnd - Date.now()) / 2000));
+      if (!state.god.infiniteRes && state.gems < cost) return toast('Diamantes insuficientes!', 'border-red-400 text-red-200');
+      if (!state.god.infiniteRes) state.gems -= cost;
+      finishUpgrade(b);
+    }
+    function finishUpgrade(b) {
+      b.upgradeEnd = 0;
+      const cat = BUILDING_CATALOG.find(c => c.id === b.id);
+      b.level = Math.min(getBuildingMaxLv(cat), b.level + 1);
+      const pos = isoToWorld(cat.gx + cat.w / 2, cat.gy + cat.h / 2);
+      spawnBurst(pos.x, pos.y - cat.height, '#facc15', 18);
+      floatTexts.push({ x: pos.x, y: pos.y - cat.height - 20, text: `NV. ${b.level}!`, color: '#fde047', life: 1.4 });
+      sfx('upgrade'); saveState(); updateHUD();
+    }
+    function collectSelected() { collectFromBuilding(selectedBuildingId); }
+    function collectFromBuilding(id) {
+      const b = state.buildings.find(x => x.id === id), cat = BUILDING_CATALOG.find(c => c.id === id);
+      if (!b || !cat || !cat.prod || b.stored < 1) return;
+      const amt = Math.floor(b.stored); b.stored = 0;
+      if (cat.prod === 'cash') state.cash += amt;
+      if (cat.prod === 'ammo') state.ammo += amt;
+      if (cat.prod === 'energy') state.energy += amt;
+      if (cat.prod === 'fuel') state.fuel += amt;
+      const pos = isoToWorld(cat.gx + cat.w / 2, cat.gy + cat.h / 2);
+      floatTexts.push({ x: pos.x, y: pos.y - cat.height - 20, text: `+${fmt(amt)}`, color: '#34d399', life: 1.2 });
+      sfx('collect'); saveState(); updateHUD();
+    }
+    function spawnBurst(x, y, color, count = 12) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, sp = 35 + Math.random() * 110;
+        particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 20, r: 2 + Math.random() * 3.5, color, life: 0.5 + Math.random() * 0.35, max: 0.85 });
+      }
+    }
+
+    // ---------- MODALS & SYSTEMS ----------
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden'); sfx('click');
+      if (id === 'trainModal') renderTrainModal();
+      if (id === 'techModal') renderTechModal();
+      if (id === 'hospitalModal') renderHospitalModal();
+      if (id === 'heroesModal') renderHeroesModal();
+      if (id === 'diploModal') renderDiploModal();
+      if (id === 'allianceModal') renderAllianceModal();
+      if (id === 'eventsModal') renderEventsModal();
+      if (id === 'arenaModal') renderArenaModal();
+      if (id === 'vipModal') renderVipModal();
+      if (id === 'iapModal') renderIapModal();
+      if (id === 'profileModal') renderProfileModal();
+    }
+    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
+
+    function renderTrainModal() {
+      const batchBonus = 1 + ((state.tech.find(t => t.id === 'trainSpeed')?.lv || 1) - 1) * 0.2;
+      document.getElementById('trainList').innerHTML = TROOP_TYPES.map(t => `
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-slate-700 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <div class="font-tac font-bold text-lg text-white">${t.icon} ${t.name} <span class="text-cyan-300 text-xs font-sans">Ativos: ${fmt(state.troops[t.id])}</span></div>
+            <div class="text-[11px] text-slate-400">Poder: ${t.power} • Lote bônus: ${batchBonus.toFixed(1)}x</div>
+          </div>
+          <div class="flex gap-1.5">
+            <button onclick="trainTroop('${t.id}', 100)" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-xs font-bold">+100</button>
+            <button onclick="promoteTroop('${t.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-black">Promover (+Poder)</button>
+          </div>
+        </div>`).join('');
+    }
+    function trainTroop(id, qty) {
+      const t = TROOP_TYPES.find(x => x.id === id);
+      const cost = t.costCash * qty * 0.2;
+      if (!state.god.infiniteRes && state.cash < cost) return toast('Dinheiro insuficiente!', 'border-red-400 text-red-200');
+      if (!state.god.infiniteRes) state.cash -= cost;
+      const batch = Math.round(qty * (1 + ((state.tech.find(x => x.id === 'trainSpeed')?.lv || 1) - 1) * 0.2));
+      state.troops[id] += batch; sfx('collect'); saveState(); updateHUD(); renderTrainModal();
+    }
+    function promoteTroop(id) {
+      if (state.troops[id] < 20) return toast('Mínimo de 20 tropas para promover.', 'border-amber-400 text-amber-200');
+      const promoted = Math.floor(state.troops[id] * 0.25);
+      state.troops[id] -= promoted;
+      state.troops[id] += Math.round(promoted * 1.15);
+      state.equipPower += promoted * 15;
+      sfx('upgrade'); toast(`Promovidos ${fmt(promoted)} veteranos!`, 'border-yellow-400 text-yellow-200');
+      saveState(); updateHUD(); renderTrainModal();
+    }
+
+    function switchTechBranch(br) {
+      currentTechBranch = br;
+      ['dev','prod','combat'].forEach(k => {
+        document.getElementById(`tbr-${k}`).className = `px-3 py-1.5 rounded-lg text-xs font-black uppercase ${k === br ? 'bg-cyan-600 text-white' : 'bg-slate-800 text-slate-300'}`;
+      });
+      renderTechModal();
+    }
+    function renderTechModal() {
+      document.getElementById('techQueuesInfo').textContent = 1 + state.extraMarchQueues + (state.vipLv >= 4 ? 1 : 0);
+      const items = state.tech.filter(t => t.branch === currentTechBranch);
+      document.getElementById('techList').innerHTML = items.map(t => `
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-cyan-500/30 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-white text-xs">${t.name} <span class="text-cyan-300">NV. ${t.lv}/${t.max}</span></div>
+            <div class="text-[11px] text-slate-400">${t.desc}</div>
+          </div>
+          <button onclick="upgradeTech('${t.id}')" class="px-3 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-xs font-bold">Pesquisar (${state.god.freeUpgrades ? 'GRÁTIS' : fmt(t.lv * 1800) + ' ⚡'})</button>
+        </div>`).join('');
+    }
+    function upgradeTech(id) {
+      const t = state.tech.find(x => x.id === id);
+      if (!t || t.lv >= t.max) return;
+      const cost = t.lv * 1800;
+      if (!state.god.infiniteRes && !state.god.freeUpgrades && state.energy < cost) return toast('Energia insuficiente!', 'border-red-400 text-red-200');
+      if (!state.god.infiniteRes && !state.god.freeUpgrades) state.energy -= cost;
+      t.lv += 1; sfx('upgrade'); saveState(); updateHUD(); renderTechModal();
+    }
+
+    function renderHospitalModal() {
+      const w = state.wounded;
+      const total = (w.guards||0) + (w.marksmen||0) + (w.bikers||0);
+      document.getElementById('hospitalBody').innerHTML = `
+        <div class="p-3 rounded-xl bg-slate-900 border border-rose-500/30">
+          <div>Feridos no Hospital: <strong class="text-rose-300">${fmt(total)}</strong></div>
+          <div class="text-slate-400 mt-1">Guardas: ${fmt(w.guards)} • Atiradores: ${fmt(w.marksmen)} • Motociclistas: ${fmt(w.bikers)}</div>
+        </div>
+        <button onclick="healAllWounded()" class="w-full py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black uppercase">Curar Todos & Restaurar Poder</button>
+      `;
+    }
+    function healAllWounded() {
+      for (const k of ['guards','marksmen','bikers']) {
+        state.troops[k] += state.wounded[k] || 0;
+        state.wounded[k] = 0;
+      }
+      sfx('collect'); toast('Tropas curadas e reintegradas ao exército!', 'border-rose-400 text-rose-200');
+      saveState(); updateHUD(); renderHospitalModal();
+    }
+
+    function renderHeroesModal() {
+      const maxLv = getHeroMaxLv();
+      document.getElementById('heroList').innerHTML = state.heroes.map(h => `
+        <div class="p-3 rounded-xl bg-slate-900/90 border border-yellow-500/30 flex items-center justify-between gap-2">
+          <div>
+            <div class="font-bold text-white text-sm">${h.icon} ${h.name} <span class="text-[10px] text-slate-400">(${h.source})</span></div>
+            <div class="text-[11px] text-yellow-300">NV. ${h.lv}/${maxLv} • ${'★'.repeat(h.stars)}</div>
+          </div>
+          ${h.unlocked
+            ? `<button onclick="levelUpHero('${h.id}')" class="px-3 py-1.5 rounded-lg bg-yellow-500 text-slate-950 font-black text-xs">Evoluir</button>`
+            : `<button onclick="unlockHero('${h.id}')" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-black text-xs">Liberar</button>`}
+        </div>`).join('');
+    }
+    function unlockHero(id) { const h = state.heroes.find(x => x.id === id); if (h) { h.unlocked = true; sfx('god'); saveState(); updateHUD(); renderHeroesModal(); } }
+    function levelUpHero(id) { const h = state.heroes.find(x => x.id === id); if (!h || h.lv >= getHeroMaxLv()) return; h.lv += 1; sfx('upgrade'); saveState(); updateHUD(); renderHeroesModal(); }
+
+    // ---------- DIPLOMACY & TRANSLATION ----------
+    function renderDiploModal() {
+      const sel = document.getElementById('aiTargetSelect');
+      sel.innerHTML = AI_PLAYERS.map(a => `<option value="${a.id}">${a.name} (${a.lang} • ${a.alliance})</option>`).join('');
+      document.getElementById('chatLog').innerHTML = state.chat.map(m => `
+        <div class="p-2.5 rounded-xl bg-slate-900 border border-slate-800 flex items-start justify-between gap-2">
+          <div>
+            <div class="text-[11px] font-bold text-cyan-300">${m.sender} <span class="text-[9px] text-slate-400">[${m.lang}]</span></div>
+            <div id="msg-${m.id}" class="text-xs text-white mt-0.5">${m.text}</div>
+          </div>
+          <button onclick="translateMsg(${m.id}, '${encodeURIComponent(m.pt)}')" class="px-2 py-1 rounded bg-sky-600/30 border border-sky-400/50 text-sky-200 text-[10px] font-bold shrink-0">🌐 Traduzir</button>
+        </div>`).join('');
+    }
+    function translateMsg(id, ptEnc) {
+      const el = document.getElementById(`msg-${id}`);
+      if (el) el.innerHTML = `<span class="text-emerald-300 font-semibold">[PT-BR]</span> ${decodeURIComponent(ptEnc)}`;
+      sfx('click');
+    }
+    function sendChatMessage() {
+      const inp = document.getElementById('chatInput');
+      const txt = inp.value.trim(); if (!txt) return;
+      state.chat.push({ id: Date.now(), sender: state.chiefName, lang: 'PT-BR', text: txt, pt: txt });
+      inp.value = '';
+      evaluateHumanitarianPeace(txt);
+      saveState(); renderDiploModal();
+    }
+    function sendPeacePlea() {
+      const aiId = document.getElementById('aiTargetSelect').value;
+      const ai = AI_PLAYERS.find(a => a.id === aiId) || AI_PLAYERS[0];
+      const plea = 'Paz e cooperação humanitária entre nossos Estados.';
+      state.chat.push({ id: Date.now(), sender: state.chiefName, lang: 'PT-BR', text: `🕊️ ${plea}`, pt: plea });
+      evaluateHumanitarianPeace(plea, ai);
+      saveState(); renderDiploModal();
+    }
+    function evaluateHumanitarianPeace(txt, ai = AI_PLAYERS[0]) {
+      const humanitarian = /paz|humanit|ajuda|diálogo|civis|coop|peace/i.test(txt);
+      if (humanitarian || !state.god.allowAttacksOnMe) {
+        state.incomingThreat = null;
+        const reply = ai.lang === 'RU' ? 'Принято. Мы отводим силы ради мира.' : ai.lang === 'ES' ? 'Aceptado. Retiramos tropas por la paz.' : 'Entendido. Respeitamos seu apelo humanitário e mantemos a paz.';
+        state.chat.push({ id: Date.now() + 1, sender: ai.name, lang: ai.lang, text: reply, pt: 'Entendido. Respeitamos seu apelo humanitário e mantemos a paz.' });
+        toast(`${ai.name} aceitou a paz humanitária!`, 'border-emerald-400 text-emerald-200');
+      }
+      updateHUD();
+    }
+    function simulateAiSpy() {
+      const ai = AI_PLAYERS[Math.floor(Math.random() * AI_PLAYERS.length)];
+      state.incomingThreat = { from: ai.name, type: state.god.allowAttacksOnMe ? 'ATAQUE' : 'ESPIONAGEM' };
+      state.chat.push({ id: Date.now(), sender: ai.name, lang: ai.lang, text: 'Разведка завершена. Ждём вашего ответа в чате.', pt: 'Espionagem concluída. Aguardamos sua resposta no chat.' });
+      sfx('siren'); saveState(); updateHUD(); renderDiploModal();
+    }
+    function cancelIncomingThreat() { state.incomingThreat = null; toast('Ameaça cancelada pelo Comando!', 'border-yellow-400 text-yellow-200'); saveState(); updateHUD(); }
+
+    // ---------- ALLIANCE, EVENTS, ARENA, VIP, IAP, PROFILE ----------
+    function renderAllianceModal() {
+      const ranking = [
+        { name: state.chiefName + ' (Você)', pwr: calcPower(), kills: state.events.kills },
+        ...AI_PLAYERS.map(a => ({ name: a.name, pwr: a.power, kills: a.kills }))
+      ].sort((a, b) => b.pwr - a.pwr);
+      document.getElementById('allianceBody').innerHTML = `
+        <div class="grid grid-cols-2 gap-2">
+          ${state.allianceNodes.map(n => `
+            <div class="p-2.5 rounded-xl bg-slate-900 border border-blue-500/30 flex justify-between items-center">
+              <div><div class="font-bold text-white">${n.icon} ${n.name}</div><div class="text-[10px] text-emerald-300">${n.bonus}</div></div>
+              <button onclick="captureNode('${n.id}')" class="px-2 py-1 rounded bg-blue-600 text-[10px] font-bold">${n.owner}</button>
+            </div>`).join('')}
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900 border border-slate-700">
+          <div class="font-bold text-yellow-300 mb-1.5">Ranking Individual (Poder & Abates)</div>
+          ${ranking.map((r, i) => `<div class="flex justify-between py-1 border-b border-slate-800"><span>#${i+1} ${r.name}</span><span class="text-cyan-300">⚡${fmt(r.pwr)} • ☠️${fmt(r.kills)}</span></div>`).join('')}
+        </div>`;
+    }
+    function captureNode(id) { const n = state.allianceNodes.find(x => x.id === id); if (n) { n.owner = 'VOCÊ'; sfx('collect'); saveState(); renderAllianceModal(); } }
+
+    function renderEventsModal() {
+      document.getElementById('eventsBody').innerHTML = `
+        <div class="p-3 rounded-xl bg-slate-900 border border-amber-500/30 flex justify-between items-center">
+          <div><div class="font-bold text-white">Mobilização: Chefão do Crime</div><div class="text-slate-400">Recompensa: Peças de Herói + Tropas</div></div>
+          <button onclick="rallyBoss()" class="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-black">Mobilizar</button>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-900 border border-emerald-500/30 flex justify-between items-center">
+          <div><div class="font-bold text-white">Evento da Aliança: Coleta & Abates</div><div class="text-slate-400">Pontos atuais: ${fmt(state.events.alliancePts)}</div></div>
+          <button onclick="claimAllianceEvent()" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-black">Coletar</button>
+        </div>`;
+    }
+    function rallyBoss() {
+      const h = state.heroes.find(x => !x.unlocked) || state.heroes[0];
+      h.unlocked = true; h.stars = Math.min(5, h.stars + 1); state.troops.guards += 250; state.events.kills += 500;
+      sfx('god'); toast(`Chefe abatido! ${h.name} reforçado!`, 'border-yellow-400 text-yellow-200'); saveState(); updateHUD(); renderEventsModal();
+    }
+    function claimAllianceEvent() { state.events.alliancePts += 1500; state.gems += 200; sfx('collect'); saveState(); updateHUD(); renderEventsModal(); }
+
+    function renderArenaModal() {
+      document.getElementById('arenaBody').innerHTML = AI_PLAYERS.map((a, idx) => `
+        <div class="p-3 rounded-xl bg-slate-900 border border-purple-500/30 flex justify-between items-center">
+          <div><div class="font-bold text-white">#${idx+1} ${a.name} (${a.alliance})</div><div class="text-slate-400">Poder: ⚡${fmt(a.power)}</div></div>
+          <button onclick="fightArena(${a.power}, '${a.name}')" class="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white font-black">Desafiar</button>
+        </div>`).join('');
+    }
+    function fightArena(pwr, name) {
+      const win = state.god.oneHitKill || calcPower() >= pwr * 0.7;
+      if (win) { state.gems += 180; state.events.kills += 300; }
+      saveState(); updateHUD();
+      showResultModal(win, `Arena vs ${name}`, win ? 3 : 1, win ? 30000 : 5000, win ? 20000 : 0, win ? 20000 : 0, win ? 180 : 0);
+    }
+
+    function renderVipModal() {
+      document.getElementById('vipBody').innerHTML = `
+        <div class="p-3 rounded-xl bg-slate-900 border border-yellow-500/40 flex justify-between items-center">
+          <div><div class="font-bold text-yellow-300 text-base">VIP ${state.vipLv} / 12</div><div class="text-slate-400">Filas extras, bônus de poder e velocidade.</div></div>
+          <button onclick="state.vipLv=Math.min(12,state.vipLv+1);sfx('god');saveState();updateHUD();renderVipModal()" class="px-3 py-1.5 rounded-lg bg-yellow-500 text-slate-950 font-black">Subir VIP</button>
+        </div>`;
+    }
+    function renderIapModal() {
+      document.getElementById('iapBody').innerHTML = IAP_PACKS.map(p => `
+        <div class="p-3 rounded-xl bg-slate-900 border border-yellow-500/30 flex flex-col justify-between gap-2">
+          <div><div class="font-bold text-white">${p.name}</div><div class="text-slate-400 text-[11px]">${p.desc}</div></div>
+          <button onclick="buyIap('${p.id}')" class="w-full py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-black">Comprar (${p.price})</button>
+        </div>`).join('');
+    }
+    function buyIap(id) {
+      if (id === 'p_build') state.extraBuildQueues += 1;
+      if (id === 'p_march') state.extraMarchQueues += 2;
+      if (id === 'p_hero') { const v = state.heroes.find(h => h.id === 'valkyrie'); v.unlocked = true; v.stars = 5; }
+      if (id === 'p_equip') state.equipPower += 120000;
+      if (id === 'p_res') { state.cash += 500000; state.ammo += 500000; state.energy += 500000; state.fuel += 500000; }
+      sfx('god'); toast('Compra de teste concluída!', 'border-emerald-400 text-emerald-200'); saveState(); updateHUD();
+    }
+
+    function renderProfileModal() {
+      document.getElementById('profName').value = state.chiefName;
+      document.getElementById('profState').innerHTML = STATES_LIST.map(s => `<option value="${s.id}" ${s.id===state.stateId?'selected':''}>${s.name}</option>`).join('');
+      document.getElementById('avatarGrid').innerHTML = AVATARS.map(a => `<button onclick="state.avatar='${a}';renderProfileModal()" class="w-10 h-10 rounded-xl bg-slate-800 border ${state.avatar===a?'border-yellow-400':'border-slate-700'} text-xl">${a}</button>`).join('');
+    }
+    function saveProfile() {
+      state.chiefName = document.getElementById('profName').value.trim() || 'Soares';
+      state.stateId = Number(document.getElementById('profState').value) || 104;
+      sfx('collect'); saveState(); updateHUD(); closeModal('profileModal');
+    }
+
+    // ---------- WAVE & GOD ADMIN ----------
+    function triggerMafiaWave() {
+      if (wave.active) return;
+      viewMode = 'base'; centerCamera(); sfx('siren'); wave.active = true;
+      wave.enemies = Array.from({ length: 8 }, (_, i) => {
+        const p = isoToWorld(i % 2 ? 0 : 11, 1 + i * 1.1);
+        return { x: p.x, y: p.y, hp: state.god.oneHitKill ? 1 : 160, maxHp: 160, speed: 55, fireCd: 0.25 };
+      });
+    }
+    function openGodAdmin(tab = 'resources') { currentGodTab = tab; document.getElementById('godModal').classList.remove('hidden'); sfx('god'); switchGodTab(tab); }
+    function switchGodTab(tab) {
+      currentGodTab = tab;
+      document.querySelectorAll('.god-tab').forEach(el => el.className = 'god-tab px-4 py-2 rounded-t-xl text-xs font-black uppercase border-b-2 border-transparent text-slate-400');
+      const ac = document.getElementById(`gtab-${tab}`); if (ac) ac.className = 'god-tab px-4 py-2 rounded-t-xl text-xs font-black uppercase border-b-2 border-yellow-400 text-yellow-300 bg-slate-900';
+      const box = document.getElementById('godContent');
+      if (tab === 'resources') {
+        box.innerHTML = `
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <button onclick="godAddRes(1e7)" class="py-2 rounded-xl bg-emerald-600 font-black text-xs">+10M TUDO</button>
+            <button onclick="godAddRes(1e9)" class="py-2 rounded-xl bg-purple-600 font-black text-xs">+1B TUDO</button>
+            <button onclick="state.god.infiniteRes=!state.god.infiniteRes;saveState();updateHUD();switchGodTab('resources')" class="py-2 rounded-xl bg-cyan-600 font-black text-xs">∞: ${state.god.infiniteRes?'ON':'OFF'}</button>
+            <button onclick="state.vipLv=12;saveState();updateHUD();toast('VIP 12 ATIVADO!')" class="py-2 rounded-xl bg-yellow-500 text-slate-950 font-black text-xs">VIP 12</button>
+          </div>`;
+      } else if (tab === 'buildings') {
+        box.innerHTML = `
+          <div class="flex gap-2">
+            <button onclick="godMaxBase()" class="flex-1 py-2.5 rounded-xl bg-gradient-to-r from-yellow-500 to-orange-500 text-slate-950 font-black text-xs uppercase">MAX BASE (GC 30 / APOIO 10)</button>
+            <button onclick="state.buildings.forEach(b=>b.upgradeEnd=0);saveState();updateHUD()" class="px-4 py-2.5 rounded-xl bg-cyan-600 font-black text-xs uppercase">Concluir Filas</button>
+          </div>`;
+      } else if (tab === 'troops') {
+        box.innerHTML = `
+          <div class="grid grid-cols-2 gap-2">
+            <button onclick="for(const k of ['guards','marksmen','bikers'])state.troops[k]+=100000;saveState();updateHUD()" class="py-2.5 rounded-xl bg-blue-600 font-black text-xs">+100K Cada Divisão</button>
+            <button onclick="healAllWounded()" class="py-2.5 rounded-xl bg-rose-600 font-black text-xs">Curar Hospital Agora</button>
+            <button onclick="state.heroes.forEach(h=>{h.unlocked=true;h.lv=getHeroMaxLv();h.stars=5});saveState();updateHUD()" class="py-2.5 rounded-xl bg-yellow-500 text-slate-950 font-black text-xs col-span-2">MAX TODOS OS HERÓIS</button>
+          </div>`;
+      } else {
+        box.innerHTML = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            ${[['allowAttacksOnMe','Permitir Ataques Contra Mim'],['oneHitKill','One-Hit Kill'],['invincible','Invencível'],['freeUpgrades','Evoluções Grátis & Instantâneas'],['fastSpeed','Velocidade 4x']].map(([k,lbl])=>`
+              <div class="flex items-center justify-between p-3 rounded-xl bg-slate-900 border border-slate-700">
+                <span class="text-xs font-bold">${lbl}</span>
+                <div onclick="state.god.${k}=!state.god.${k};saveState();updateHUD();switchGodTab('cheats')" class="toggle-switch ${state.god[k]?'on':''}"></div>
+              </div>`).join('')}
+          </div>
+          <div class="flex gap-2">
+            <button onclick="cancelIncomingThreat()" class="flex-1 py-2 rounded-xl bg-emerald-600 font-black text-xs uppercase">Cancelar Ataque/Espionagem</button>
+            <button onclick="localStorage.removeItem(SAVE_KEY);location.reload()" class="px-4 py-2 rounded-xl bg-red-800 font-black text-xs uppercase">Resetar Save</button>
+          </div>`;
+      }
+    }
+    function godAddRes(a) { state.cash+=a; state.ammo+=a; state.energy+=a; state.fuel+=a; state.gems+=a/10; sfx('god'); saveState(); updateHUD(); toast('Recursos adicionados!'); }
+    function godMaxBase() {
+      state.buildings.forEach(b => { const c = BUILDING_CATALOG.find(x => x.id === b.id); b.level = c.maxLv; b.upgradeEnd = 0; });
+      sfx('god'); saveState(); updateHUD(); toast('Base maximizada!');
+    }
+    window.addEventListener('keydown', e => { if (e.key === 'F9' || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === 'g')) { e.preventDefault(); openGodAdmin('resources'); } });
+
+    // ---------- POINTER & LOOP ----------
+    canvas.addEventListener('pointerdown', e => { isDragging = true; dragMoved = false; lastPtr = { x: e.clientX, y: e.clientY }; });
+    window.addEventListener('pointermove', e => { if (!isDragging || viewMode === 'world') return; const dx = e.clientX-lastPtr.x, dy = e.clientY-lastPtr.y; if (Math.abs(dx)>4||Math.abs(dy)>4) dragMoved = true; camera.x -= dx/camera.zoom; camera.y -= dy/camera.zoom; lastPtr = { x: e.clientX, y: e.clientY }; });
+    window.addEventListener('pointerup', e => { if (!isDragging) return; isDragging = false; if (!dragMoved && e.target === canvas) handleTap(e.clientX, e.clientY); });
+    canvas.addEventListener('wheel', e => { if (viewMode === 'base') { e.preventDefault(); adjustZoom(e.deltaY > 0 ? -0.1 : 0.1); } }, { passive: false });
+
+    function handleTap(sx, sy) {
+      if (viewMode === 'world') {
+        const ai = AI_PLAYERS[Math.floor(Math.random() * AI_PLAYERS.length)];
+        fightArena(ai.power, ai.name);
+        return;
+      }
+      const w = screenToWorld(sx, sy);
+      for (const cat of BUILDING_CATALOG) {
+        if (!cat.prod) continue;
+        const b = state.buildings.find(x => x.id === cat.id);
+        if (!b || b.stored < 15) continue;
+        const p = isoToWorld(cat.gx + cat.w/2, cat.gy + cat.h/2);
+        if (Math.hypot(w.x - p.x, w.y - (p.y - cat.height - 24)) < 26) { collectFromBuilding(cat.id); return; }
+      }
+      const iso = worldToIso(w.x, w.y);
+      const hit = [...BUILDING_CATALOG].reverse().find(c => iso.gx >= c.gx-0.15 && iso.gx <= c.gx+c.w+0.15 && iso.gy >= c.gy-0.15 && iso.gy <= c.gy+c.h+0.15);
+      if (hit) openBuildingPanel(hit.id); else closeBuildingPanel();
+    }
+
+    function update(dt) {
+      const m = state.god.fastSpeed ? 4 : 1;
+      camera.zoom += (camera.targetZoom - camera.zoom) * Math.min(1, dt * 10);
+      if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 20);
+      displayPower += (calcPower() - displayPower) * Math.min(1, dt * 6);
+      document.getElementById('uiPower').textContent = fmt(Math.round(displayPower));
+      const now = Date.now(), prodMult = 1 + ((state.tech.find(t=>t.id==='baseProd')?.lv||1)-1)*0.2;
+      for (const cat of BUILDING_CATALOG) {
+        const b = state.buildings.find(x => x.id === cat.id); if (!b) continue;
+        if (cat.prod) b.stored = Math.min(cat.baseRate * 40 * b.level, (b.stored||0) + (cat.baseRate * (1+(b.level-1)*0.35) * prodMult / 8) * dt * m);
+        if (b.upgradeEnd > 0 && now >= b.upgradeEnd) finishUpgrade(b);
+      }
+      for (const c of patrolCars) { c.t += c.speed * dt * m; if (c.t >= 1) { c.t -= 1; c.seg = (c.seg + 1) % 4; } }
+      for (const o of walkingOfficers) { const dx = o.tx-o.x, dy = o.ty-o.y, d = Math.hypot(dx,dy); if (d<0.15){o.tx=1.2+Math.random()*8.6;o.ty=1.2+Math.random()*8.2;}else{o.x+=(dx/d)*o.speed*dt*m;o.y+=(dy/d)*o.speed*dt*m;} o.phase+=dt*7; }
+      for (const cl of clouds) { cl.x += cl.speed * dt * m; if (cl.x > 1100) cl.x = -1100; }
+      if (wave.active) {
+        const hq = isoToWorld(5.6, 5.0);
+        for (let i = wave.enemies.length - 1; i >= 0; i--) {
+          const e = wave.enemies[i];
+          if (e.hp <= 0) { state.events.kills += 35; wave.enemies.splice(i, 1); continue; }
+          const dx = hq.x-e.x, dy = hq.y-e.y, d = Math.hypot(dx,dy);
+          if (d > 60) { e.x += (dx/d)*e.speed*dt; e.y += (dy/d)*e.speed*dt; }
+          e.fireCd -= dt;
+          if (e.fireCd <= 0) { e.fireCd = 0.45; projectiles.push({ x: hq.x, y: hq.y-40, tx: e.x, ty: e.y, target: e, dmg: state.god.oneHitKill ? 999999 : 80 }); }
+        }
+        for (let i = projectiles.length - 1; i >= 0; i--) {
+          const p = projectiles[i], dx = p.tx-p.x, dy = p.ty-p.y, d = Math.hypot(dx,dy);
+          if (d < 14) { if (p.target) { p.target.hp -= p.dmg; spawnBurst(p.tx, p.ty, '#f97316', 8); screenShake = 4; } projectiles.splice(i, 1); }
+          else { p.x += (dx/d)*440*dt; p.y += (dy/d)*440*dt; }
+        }
+        if (wave.enemies.length === 0) { wave.active = false; state.cash += 35000; state.gems += 100; saveState(); updateHUD(); showResultModal(true, 'Base Defendida!', 3, 35000, 20000, 20000, 100); }
+      }
+      particles = particles.filter(p => (p.x+=p.vx*dt, p.y+=p.vy*dt, (p.life-=dt) > 0));
+      floatTexts = floatTexts.filter(t => (t.y-=30*dt, (t.life-=dt) > 0));
+    }
+
+    function render(t) {
+      if (viewMode === 'world') {
+        const g = ctx.createRadialGradient(canvas.width/2, canvas.height/2, 60, canvas.width/2, canvas.height/2, canvas.width*0.7);
+        g.addColorStop(0, '#13213c'); g.addColorStop(1, '#050a14'); ctx.fillStyle = g; ctx.fillRect(0,0,canvas.width,canvas.height);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 22px Rajdhani'; ctx.textAlign = 'center';
+        ctx.fillText(`MAPA GLOBAL — ${STATES_LIST.find(s=>s.id===state.stateId).name.toUpperCase()}`, canvas.width/2, 95);
+        AI_PLAYERS.forEach((a, i) => {
+          const x = canvas.width*(0.22+i*0.19), y = canvas.height*(0.45+(i%2?0.12:-0.12));
+          ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.arc(x,y,30,0,Math.PI*2); ctx.fill(); ctx.strokeStyle='#38bdf8'; ctx.lineWidth=3; ctx.stroke();
+          ctx.font='20px sans-serif'; ctx.fillText('🛡️',x,y+2); ctx.font='bold 13px Rajdhani'; ctx.fillText(`${a.name} [${a.lang}]`,x,y+46);
+        });
+        return;
+      }
+      const bg = ctx.createLinearGradient(0,0,0,canvas.height);
+      bg.addColorStop(0, lightingMode==='dusk'?'#0f172a':'#04070f'); bg.addColorStop(1, lightingMode==='dusk'?'#0b1220':'#091124');
+      ctx.fillStyle = bg; ctx.fillRect(0,0,canvas.width,canvas.height);
+      ctx.save();
+      const sx = screenShake>0?(Math.random()-0.5)*screenShake:0, sy = screenShake>0?(Math.random()-0.5)*screenShake:0;
+      ctx.translate(canvas.width/2+sx, canvas.height/2+sy); ctx.scale(camera.zoom, camera.zoom); ctx.translate(-camera.x, -camera.y);
+      const a = isoToWorld(-1.2,-1.2), b = isoToWorld(12.2,-1.2), c = isoToWorld(12.2,11.2), d = isoToWorld(-1.2,11.2);
+      ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y); ctx.lineTo(c.x,c.y); ctx.lineTo(d.x,d.y); ctx.closePath(); ctx.fillStyle='#1e293b'; ctx.fill(); ctx.strokeStyle='#475569'; ctx.stroke();
+      const corners = [[-0.6,-0.6],[11.6,-0.6],[11.6,10.6],[-0.6,10.6]];
+      for (const car of patrolCars) {
+        const p1 = corners[car.seg], p2 = corners[(car.seg+1)%4], pos = isoToWorld(p1[0]+(p2[0]-p1[0])*car.t, p1[1]+(p2[1]-p1[1])*car.t);
+        ctx.fillStyle='#0f172a'; ctx.fillRect(pos.x-10,pos.y-6,20,10);
+        const fl = Math.sin(t*14+car.seg)>0;
+        ctx.fillStyle = fl?'#ef4444':'#3b82f6'; ctx.beginPath(); ctx.arc(pos.x,pos.y-8,4.5,0,Math.PI*2); ctx.fill();
+      }
+      for (const o of walkingOfficers) { const p = isoToWorld(o.x,o.y); ctx.fillStyle='#38bdf8'; ctx.beginPath(); ctx.arc(p.x,p.y-6,3.5,0,Math.PI*2); ctx.fill(); }
+      const sorted = [...BUILDING_CATALOG].sort((x,y)=>(x.gx+x.gy)-(y.gx+y.gy));
+      for (const cat of sorted) {
+        const b = state.buildings.find(x=>x.id===cat.id); if(!b) continue;
+        const pTop=isoToWorld(cat.gx,cat.gy), pRight=isoToWorld(cat.gx+cat.w,cat.gy), pBot=isoToWorld(cat.gx+cat.w,cat.gy+cat.h), pLeft=isoToWorld(cat.gx,cat.gy+cat.h), h=cat.height;
+        ctx.fillStyle=cat.color; ctx.beginPath(); ctx.moveTo(pLeft.x,pLeft.y); ctx.lineTo(pBot.x,pBot.y); ctx.lineTo(pBot.x,pBot.y-h); ctx.lineTo(pLeft.x,pLeft.y-h); ctx.closePath(); ctx.fill();
+        ctx.fillStyle=cat.roof; ctx.beginPath(); ctx.moveTo(pRight.x,pRight.y); ctx.lineTo(pBot.x,pBot.y); ctx.lineTo(pBot.x,pBot.y-h); ctx.lineTo(pRight.x,pRight.y-h); ctx.closePath(); ctx.fill();
+        ctx.fillStyle=selectedBuildingId===cat.id?'#38bdf8':'#1e293b'; ctx.beginPath(); ctx.moveTo(pTop.x,pTop.y-h); ctx.lineTo(pRight.x,pRight.y-h); ctx.lineTo(pBot.x,pBot.y-h); ctx.lineTo(pLeft.x,pLeft.y-h); ctx.closePath(); ctx.fill(); ctx.strokeStyle=cat.color; ctx.lineWidth=2; ctx.stroke();
+        const cx=(pTop.x+pBot.x)/2, cy=(pTop.y+pBot.y)/2-h;
+        ctx.font='20px sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(cat.icon, cx, cy);
+        ctx.fillStyle='rgba(2,6,23,0.86)'; ctx.beginPath(); ctx.roundRect(cx-38,cy+11,76,16,5); ctx.fill();
+        ctx.fillStyle='#f8fafc'; ctx.font='bold 9px Rajdhani'; ctx.fillText(`NV.${b.level} ${cat.name.split(' ')[0].toUpperCase()}`, cx, cy+19);
+        if (cat.prod && b.stored>=15) { ctx.fillStyle='#10b981'; ctx.beginPath(); ctx.arc(cx, cy-24+Math.sin(t*4+cat.gx)*4, 12, 0, Math.PI*2); ctx.fill(); ctx.fillStyle='#020617'; ctx.font='bold 11px sans-serif'; ctx.fillText('+', cx, cy-23+Math.sin(t*4+cat.gx)*4); }
+      }
+      for (const e of wave.enemies) { ctx.fillStyle='#ef4444'; ctx.beginPath(); ctx.arc(e.x,e.y,8,0,Math.PI*2); ctx.fill(); }
+      for (const p of projectiles) { ctx.fillStyle='#fde047'; ctx.beginPath(); ctx.arc(p.x,p.y,4,0,Math.PI*2); ctx.fill(); }
+      for (const p of particles) { ctx.fillStyle=p.color; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); }
+      for (const ft of floatTexts) { ctx.font='800 16px Rajdhani'; ctx.textAlign='center'; ctx.fillStyle=ft.color; ctx.fillText(ft.text, ft.x, ft.y); }
+      ctx.restore();
+    }
+
+    let lastTs = performance.now();
+    function loop(ts) { const dt = Math.min(0.05, (ts-lastTs)/1000); lastTs = ts; update(dt); render(ts/1000); requestAnimationFrame(loop); }
+    window.onload = () => { resizeCanvas(); loadState(); centerCamera(); updateHUD(); setInterval(saveState, 5000); requestAnimationFrame(loop); };
+  </script>
+</body>
+</html>
